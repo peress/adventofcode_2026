@@ -1,9 +1,9 @@
 use std::fs;
 
-const EXERCISE_INPUT_DATA: &str = "tests/data/day_2/day2.txt";
+const PROGRAM_DATA: &str = "vgovogorroggbbgoobovbrgbvggrbvoggbvorbvbvovvovorogbrvrvrogggogoggvggrgrrbgogbborbbgbbrbrorgvgrvgbggrrbrrvvggovogvgrborbobrbogovroogvggrgrorbrovrogroggbvgggbgoorrrbrvogvbvvoooogrvvvbbvggoroggrvbogrrvorvbrbovbgvborogrgrbgbggrrrrvvrrbgorgborbvgrvrrogrggrrggrbbbbvovrorrrrvbvorgrvogbvgoorbvggggrogobvbgvgvoogrgvoggbbvogogbrgggvbvovvvbvrogorvbrbrrrrvovggrrvogoggrovvgggggbrbbbvbvgbogobbvrgvobvbgvbbvvgorvgrgogoobgvrvbvggorrrogrrbgbvgooggggoogogbgrrvoorrvgvbrgorgggbgvgovrrvrbgvgrrrvgogrvrgobggvbrgbgrvoggggovogorovvvorrgrorvorbvvrrgbbrgbrggbvggbbrorggboggvrobvbrgoorgvgrrbrovgrgbrgrobbgvvgbbooogovogvgovrbrogvrrvoborggvrvrvvrrgvvggvgbvogggrvgoogvrgrvrroggbrgvgbgorbgorrgbbvgbbbgovrvvgorrbvgvbvovvoovvgvgggbooovrvrrrgogbbogbgogrbrbbgrvbbrbvbgvrbgobgrobgggggorgggrrgoggrgrgvrrbgbobggbvrbrbggrogrborvvvbrbbrogrrggrovgrgvovgvorrrogobgogrvogvrgrgvovrgvgrrrrgobgvrvrbbgrgoorgrgbggrrobbgborbogbbvrvobgbbggbggogorrgoovoggobgggvvovbrogggvbgogobobgvbgbgogrvvbrgvrgrgbovbogrobogbogoogorbrgbrrbrrgroogggrbbggrbbggvborgroogrvrgvovvvooobbggrogvobogvgobooogoooggrogooggvvborogrgbbooorgvgovb";
 
 pub fn part_1(input_path: Option<&str>) -> u32 {
-    let program = fs::read_to_string(input_path.unwrap_or_else(|| EXERCISE_INPUT_DATA)).unwrap();
+    let program = input_path.unwrap_or_else(|| PROGRAM_DATA);
 
     let mut waypoints = "roygbv".chars().cycle().peekable();
     let mut distance: u32 = 0;
@@ -53,10 +53,10 @@ pub fn part_1(input_path: Option<&str>) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    const SMALL_TEST_INPUT_DATA_1: &str = "tests/data/day_2/day2_smallInput1.txt";
-    const SMALL_TEST_INPUT_DATA_2: &str = "tests/data/day_2/day2_smallInput2.txt";
-    const SMALL_TEST_INPUT_DATA_3: &str = "tests/data/day_2/day2_smallInput3.txt";
-    const SMALL_TEST_INPUT_DATA_4: &str = "tests/data/day_2/day2_smallInput4.txt";
+    const SMALL_TEST_INPUT_DATA_1: &str = "obbvb";
+    const SMALL_TEST_INPUT_DATA_2: &str = "roygbv";
+    const SMALL_TEST_INPUT_DATA_3: &str = "vbgyor";
+    const SMALL_TEST_INPUT_DATA_4: &str = "vvvvvv";
     const SMALL_TEST_INPUT_DATA_5: &str = "tests/data/day_2/day2_smallInput5.txt";
     const SMALL_TEST_INPUT_DATA_6: &str = "tests/data/day_2/day2_smallInput6.txt";
     const SMALL_TEST_INPUT_DATA_7: &str = "tests/data/day_2/day2_smallInput7.txt";
