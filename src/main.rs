@@ -1,5 +1,5 @@
 mod day_1;
 mod day_2;
-pub mod day3;
+mod day_3;
 
 fn main() {}
