@@ -57,10 +57,10 @@ mod tests {
     const SMALL_TEST_INPUT_DATA_2: &str = "roygbv";
     const SMALL_TEST_INPUT_DATA_3: &str = "vbgyor";
     const SMALL_TEST_INPUT_DATA_4: &str = "vvvvvv";
-    const SMALL_TEST_INPUT_DATA_5: &str = "tests/data/day_2/day2_smallInput5.txt";
-    const SMALL_TEST_INPUT_DATA_6: &str = "tests/data/day_2/day2_smallInput6.txt";
-    const SMALL_TEST_INPUT_DATA_7: &str = "tests/data/day_2/day2_smallInput7.txt";
-    const SMALL_TEST_INPUT_DATA_8: &str = "tests/data/day_2/day2_smallInput8.txt";
+    const SMALL_TEST_INPUT_DATA_5: &str = "rrbbyy";
+    const SMALL_TEST_INPUT_DATA_6: &str = "vrvbvg";
+    const SMALL_TEST_INPUT_DATA_7: &str = "groovyyoyo";
+    const SMALL_TEST_INPUT_DATA_8: &str = "roygbvroygbvroygbv";
 
     #[test]
     fn part_1_1() {
