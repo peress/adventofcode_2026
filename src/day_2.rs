@@ -1,8 +1,4 @@
-use std::collections::HashMap;
 use std::fs;
-use std::fs::File;
-use std::io::{BufReader, Read};
-use std::str::Chars;
 
 const EXERCISE_INPUT_DATA: &str = "tests/data/day_2/day2.txt";
 
@@ -14,10 +10,10 @@ pub fn part_1(input_path: Option<&str>) -> u32 {
 
     for program_input in program.chars() {
         // dbg!(waypoints.peek(), program_input);
-        if (program_input == *waypoints.peek().unwrap()) {
+        if program_input == *waypoints.peek().unwrap() {
             distance += 6;
         }
-        while (program_input != *waypoints.peek().unwrap()) {
+        while program_input != *waypoints.peek().unwrap() {
             distance += 1;
             waypoints.next();
             // dbg!(distance);
