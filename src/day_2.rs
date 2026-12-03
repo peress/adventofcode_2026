@@ -1,4 +1,5 @@
 
+
 const PROGRAM_DATA: &str = "vgovogorroggbbgoobovbrgbvggrbvoggbvorbvbvovvovorogbrvrvrogggogoggvggrgrrbgogbborbbgbbrbrorgvgrvgbggrrbrrvvggovogvgrborbobrbogovroogvggrgrorbrovrogroggbvgggbgoorrrbrvogvbvvoooogrvvvbbvggoroggrvbogrrvorvbrbovbgvborogrgrbgbggrrrrvvrrbgorgborbvgrvrrogrggrrggrbbbbvovrorrrrvbvorgrvogbvgoorbvggggrogobvbgvgvoogrgvoggbbvogogbrgggvbvovvvbvrogorvbrbrrrrvovggrrvogoggrovvgggggbrbbbvbvgbogobbvrgvobvbgvbbvvgorvgrgogoobgvrvbvggorrrogrrbgbvgooggggoogogbgrrvoorrvgvbrgorgggbgvgovrrvrbgvgrrrvgogrvrgobggvbrgbgrvoggggovogorovvvorrgrorvorbvvrrgbbrgbrggbvggbbrorggboggvrobvbrgoorgvgrrbrovgrgbrgrobbgvvgbbooogovogvgovrbrogvrrvoborggvrvrvvrrgvvggvgbvogggrvgoogvrgrvrroggbrgvgbgorbgorrgbbvgbbbgovrvvgorrbvgvbvovvoovvgvgggbooovrvrrrgogbbogbgogrbrbbgrvbbrbvbgvrbgobgrobgggggorgggrrgoggrgrgvrrbgbobggbvrbrbggrogrborvvvbrbbrogrrggrovgrgvovgvorrrogobgogrvogvrgrgvovrgvgrrrrgobgvrvrbbgrgoorgrgbggrrobbgborbogbbvrvobgbbggbggogorrgoovoggobgggvvovbrogggvbgogobobgvbgbgogrvvbrgvrgrgbovbogrobogbogoogorbrgbrrbrrgroogggrbbggrbbggvborgroogrvrgvovvvooobbggrogvobogvgobooogoooggrogooggvvborogrgbbooorgvgovb";
 
 pub fn part_1(program_data: Option<&str>) -> u32 {
@@ -37,6 +38,8 @@ fn order_input(program: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     const SMALL_TEST_INPUT_DATA_1: &str = "obbvb";
     const SMALL_TEST_INPUT_DATA_2: &str = "roygbv";
     const SMALL_TEST_INPUT_DATA_3: &str = "vbgyor";
@@ -46,49 +49,25 @@ mod tests {
     const SMALL_TEST_INPUT_DATA_7: &str = "groovyyoyo";
     const SMALL_TEST_INPUT_DATA_8: &str = "roygbvroygbvroygbv";
 
-    #[test]
-    fn part_1_1() {
-        assert_eq!(super::part_1(Some(SMALL_TEST_INPUT_DATA_1)), 16);
-    }
-    #[test]
-    fn part_1_2() {
-        assert_eq!(super::part_1(Some(SMALL_TEST_INPUT_DATA_2)), 11);
-    }
-    #[test]
-    fn part_1_3() {
-        assert_eq!(super::part_1(Some(SMALL_TEST_INPUT_DATA_3)), 30);
-    }
-    #[test]
-    fn part_1_4() {
-        assert_eq!(super::part_1(Some(SMALL_TEST_INPUT_DATA_4)), 35);
+
+    #[rstest]
+    #[case(Some(SMALL_TEST_INPUT_DATA_1), 16)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_2), 11)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_3), 30)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_4), 35)]
+    #[case(None, 3856)]
+    fn part_1_cases(#[case] input: Option<&str>, #[case] expected: u32) {
+        assert_eq!(super::part_1(input), expected);
     }
 
-    #[test]
-    fn part_1_big_input() {
-        assert_eq!(super::part_1(None), 3856);
+    #[rstest]
+    #[case(Some(SMALL_TEST_INPUT_DATA_5), 32)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_6), 33)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_7), 55)]
+    #[case(Some(SMALL_TEST_INPUT_DATA_8), 103)]
+    #[case(None, 6415)]
+    fn part_2_cases(#[case] input: Option<&str>, #[case] expected: u32) {
+        assert_eq!(super::part_2(input), expected);
     }
 
-    #[test]
-    fn part_2_1() {
-        assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_5)), 32);
-    }
-
-    #[test]
-    fn part_2_2() {
-        assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_6)), 33);
-    }
-
-    #[test]
-    fn part_2_3() {
-        assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_7)), 55);
-    }
-
-    #[test]
-    fn part_2_4() {
-        assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_8)), 103);
-    }
-    #[test]
-    fn part_2_big_input() {
-        assert_eq!(super::part_2(None), 6415);
-    }
 }
