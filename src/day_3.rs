@@ -1,16 +1,91 @@
+use std::collections::HashSet;
 use std::fs::File;
+use std::hash::{Hash, Hasher};
 use std::io::{BufRead, BufReader};
 
+#[derive(PartialEq, Eq, Hash, Ord, PartialOrd, Debug)]
 struct Point {
     x: usize,
     y: usize,
 }
 
+#[derive(Eq, Debug)]
 struct Square {
     up_left: Point,
     up_right: Point,
     down_left: Point,
     down_right: Point,
+}
+
+impl Square {
+    fn corners(&self) -> [&Point; 4] {
+        [&self.up_left, &self.up_right, &self.down_right, &self.down_left]
+    }
+    fn sorted(&self) -> [&Point; 4] {
+        let mut c = self.corners();
+        c.sort();
+        c
+    }
+
+    fn square_dist(point: &Point, another_point: &Point) -> usize {
+        let dx = another_point.x.abs_diff(point.x);
+        let dy = another_point.y.abs_diff(point.y);
+        dx * dx + dy * dy
+    }
+
+    fn is_square(up_left: &Point, up_right: &Point,down_left: &Point,down_right: &Point ) -> bool {
+        let mut d = [
+            Self::square_dist(up_left, up_right),
+            Self::square_dist(up_left, down_left),
+            Self::square_dist(up_left, down_right),
+            Self::square_dist(up_right, down_left),
+            Self::square_dist(up_right, down_right),
+            Self::square_dist(down_left, down_right),
+        ];
+
+        d.sort_unstable();
+
+        // Check the 3 conditions:
+        // 1. Side > 0 (distinct points)
+        // 2. 4 equal sides
+        // 3. 2 equal diagonals, equal to twice the square of the side
+        d[0] > 0
+            && d[0] == d[1]
+            && d[1] == d[2]
+            && d[2] == d[3]
+            && d[4] == d[5]
+            && d[4] == 2 * d[0]
+    }
+
+    pub fn new(up_left: Point, up_right: Point,down_left: Point,down_right: Point ) -> Result<Self, &'static str> {
+        if Self::is_square(&up_left, &up_right, &down_left, &down_right ) {
+            Ok(Self { up_left: up_left, up_right: up_right, down_left: down_left, down_right: down_right })
+        } else {
+            Err("Not a valid square")
+        }
+    }
+}
+
+impl PartialEq for Square {
+    fn eq(&self, other: &Self) -> bool {
+        let mut used = [false; 4];
+        self.corners().iter().all(|p| {
+            other.corners().iter().enumerate().any(|(j, q)| {
+                if !used[j] && p == q {
+                    used[j] = true;
+                    true
+                } else {
+                    false
+                }
+            })
+        })
+    }
+}
+
+impl Hash for Square {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.sorted().hash(state);
+    }
 }
 
 const EXERCISE_INPUT_DATA: &str = "tests/data/day_3/day3.txt";
@@ -92,159 +167,151 @@ fn find_squares(matrix: &Vec<Vec<char>>, up_left_point: Point, matrix_size: &usi
     squares
 }
 
-fn find_squares_all_rotations(matrix: &Vec<Vec<char>>, up_left_point: Point, matrix_size: &usize) -> Vec<Square> {
-    let mut squares: Vec<Square> = Vec::new();
+fn find_squares_all_rotations(
+    matrix: &Vec<Vec<char>>,
+    up_left_point: Point,
+    matrix_size: &usize,
+) -> HashSet<Square> {
+    let mut squares: HashSet<Square> = HashSet::new();
     let mut x = up_left_point.x;
     let mut y = up_left_point.y;
     let mut square: Option<Square>;
     let mut corners: [&Point; 4];
     let mut square_size = 0;
+    let mut rotation = 0;
 
     while square_size < *matrix_size {
         square_size += 1;
 
         square = (|| {
-            Some(Square {
-                up_left: Point {
+               Square::new(
+                Point {
                     x: up_left_point.x,
                     y: up_left_point.y,
                 },
-                up_right: Point {
+                Point {
                     x: x.checked_add(square_size)?,
                     y: up_left_point.y,
                 },
-                down_left: Point {
+                 Point {
                     x,
                     y: y.checked_add(square_size)?,
                 },
-                down_right: Point {
+                 Point {
                     x: x.checked_add(square_size)?,
                     y: y.checked_add(square_size)?,
                 },
-            })
+               ).ok()
         })();
 
         if let Some(sq) = square {
-            corners = [
-                &sq.up_left,
-                &sq.down_left,
-                &sq.up_right,
-                &sq.down_right,
-            ];
+            corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
 
-            if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#'))
-            {
-                squares.push(sq);
+            if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#')) {
+                squares.insert(sq);
             }
         }
 
-        // square rotated
-        square = (|| {
-            Some(Square {
-                up_left: Point {
-                    x: up_left_point.x,
-                    y: up_left_point.y,
-                },
-                up_right: Point {
-                    x: x.checked_add(square_size)?,
-                    y: y.checked_sub(1)?,
-                },
-                down_left: Point {
-                    x: x.checked_add(1)?,
-                    y: y.checked_add(square_size)?,
-                },
-                down_right: Point {
-                    x: x.checked_add(square_size).unwrap().checked_add(1)?,
-                    y: y.checked_add(square_size).unwrap().checked_sub(1)?,
-                },
-            })
-        })();
+        while rotation < *matrix_size {
+            rotation += 1;
 
-        if let Some(sq) = square {
-            corners = [
-                &sq.up_left,
-                &sq.down_left,
-                &sq.up_right,
-                &sq.down_right,
-            ];
+            // square rotated
+            square = (|| {
+                Square::new(
+                     Point {
+                        x: up_left_point.x,
+                        y: up_left_point.y,
+                    },
+                     Point {
+                        x: x.checked_add(square_size)?,
+                        y: y.checked_sub(rotation)?,
+                    },
+                     Point {
+                        x: x.checked_add(rotation)?,
+                        y: y.checked_add(square_size)?,
+                    },
+                     Point {
+                        x: x.checked_add(square_size).unwrap().checked_add(rotation)?,
+                        y: y.checked_add(square_size).unwrap().checked_sub(rotation)?,
+                    },
+                ).ok()
+            })();
 
-            if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#'))
-            {
-                squares.push(sq);
+
+            if let Some(sq) = square {
+                corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
+
+                if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#')) {
+                    squares.insert(sq);
+                }
             }
         }
 
         // diamond
         square = (|| {
-            Some(Square {
-                up_left: Point {
+            Square::new(
+                Point {
                     x: up_left_point.x,
                     y: up_left_point.y,
                 },
-                up_right: Point {
+                 Point {
                     x: x.checked_add(square_size)?,
                     y: square_size.checked_sub(y)?,
                 },
-                down_left: Point {
+                 Point {
                     x: (square_size * 2).checked_add(x)?,
                     y,
                 },
-                down_right: Point {
+                 Point {
                     x: x.checked_add(square_size)?,
                     y: y.checked_add(square_size)?,
                 },
-            })
-        })();
+                ).ok()
+            })();
+
 
         if let Some(sq) = square {
-            corners = [
-                &sq.up_left,
-                &sq.down_left,
-                &sq.up_right,
-                &sq.down_right,
-            ];
+            corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
 
-            if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#'))
-            {
-                squares.push(sq);
+            if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#')) {
+                squares.insert(sq);
             }
         }
 
         // square rotated
+        rotation = 0;
+        while rotation < *matrix_size {
+            rotation += 1;
+
             square = (|| {
-                Some(Square {
-                    up_left: Point {
+            Square::new(
+                     Point {
                         x: up_left_point.x,
                         y: up_left_point.y,
                     },
-                    up_right: Point {
+                     Point {
                         x: x.checked_add(square_size)?,
-                        y: y.checked_add(1)?,
+                        y: y.checked_add(rotation)?,
                     },
-                    down_left: Point {
-                        x: x.checked_sub(1)?,
+                     Point {
+                        x: x.checked_sub(rotation)?,
                         y: y.checked_add(square_size)?,
                     },
-                    down_right: Point {
-                        x: x.checked_add(square_size).unwrap().checked_sub(1)?,
-                        y: y.checked_add(square_size).unwrap().checked_add(1)?,
+                     Point {
+                        x: x.checked_add(square_size).unwrap().checked_sub(rotation)?,
+                        y: y.checked_add(square_size).unwrap().checked_add(rotation)?,
                     },
-                })
-            })();
+            ).ok()
+        })();
 
             if let Some(sq) = square {
-                corners = [
-                    &sq.up_left,
-                    &sq.down_left,
-                    &sq.up_right,
-                    &sq.down_right,
-                ];
+                corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
 
-                if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#'))
-                {
-                    squares.push(sq);
+                if corners.iter().all(|c| get(matrix, c.x, c.y) == Some(&'#')) {
+                    squares.insert(sq);
                 }
-    }
+            }
+        }
     }
     squares
 }
@@ -254,7 +321,7 @@ pub fn part_2(input_path: Option<&str>) -> usize {
     let reader = BufReader::new(file);
 
     let matrix = build_matrix(reader);
-    let mut squares: Vec<Square> = Vec::new();
+    let mut squares: HashSet<Square> = HashSet::new();
 
     let matrix_size: usize = matrix.len();
 
@@ -262,105 +329,16 @@ pub fn part_2(input_path: Option<&str>) -> usize {
         for (x, cell) in row.iter().enumerate() {
             // println!("({x}, {y}): {cell}");
             if cell == &'#' {
-                squares.extend(find_squares_all_rotations(&matrix, Point { x, y }, &matrix_size));
+                squares.extend(find_squares_all_rotations(
+                    &matrix,
+                    Point { x, y },
+                    &matrix_size,
+                ));
             }
         }
     }
-
     squares.len()
 }
-
-fn find_diamonds(
-    matrix: &Vec<Vec<char>>,
-    up_left_point: Point,
-    matrix_size: &usize,
-) -> Vec<Square> {
-    let mut squares: Vec<Square> = Vec::new();
-    let mut x = up_left_point.x;
-    let mut y = up_left_point.y;
-    let mut square_size = 0;
-
-    while square_size < *matrix_size {
-        square_size += 1;
-
-        let square: Option<Square> = (|| {
-            Some(Square {
-                up_left: Point {
-                    x: up_left_point.x,
-                    y: up_left_point.y,
-                },
-                up_right: Point {
-                    x: x.checked_add(square_size)?,
-                    y: y.checked_add(square_size)?,
-                },
-                down_left: Point {
-                    x: x.checked_sub(square_size)?,
-                    y: y.checked_add(square_size)?,
-                },
-                down_right: Point {
-                    x: x,
-                    y: y.checked_add(square_size)?.checked_add(square_size)?,
-                },
-            })
-        })();
-
-        if let Some(sq) = square
-            && matches!(get(matrix, sq.up_left.x, sq.up_left.y), Some('#'))
-            && matches!(get(matrix, sq.down_left.x, sq.down_left.y), Some('#'))
-            && matches!(get(matrix, sq.up_right.x, sq.up_right.y), Some('#'))
-            && matches!(get(matrix, sq.down_right.x, sq.down_right.y), Some('#'))
-        {
-            squares.push(sq);
-        }
-    }
-    squares
-}
-
-// fn find_squares_incl_right(
-//     matrix: &Vec<Vec<char>>,
-//     up_left_point: Point,
-//     matrix_size: &usize,
-// ) -> Vec<Square> {
-//     let mut squares: Vec<Square> = Vec::new();
-//     let mut x = up_left_point.x;
-//     let mut y = up_left_point.y;
-//     let mut square_size = 0;
-//
-//     while square_size < *matrix_size {
-//         square_size += 1;
-//
-//         let square: Option<Square> = (|| {
-//             Some(Square {
-//                 up_left: Point {
-//                     x: up_left_point.x,
-//                     y: up_left_point.y,
-//                 },
-//                 up_right: Point {
-//                     x: x.checked_add(square_size)?,
-//                     y: ? ? ?,
-//                 },
-//                 down_left: Point {
-//                     x: x.checked_sub(square_size)?,
-//                     y: y.checked_add(square_size)?,
-//                 },
-//                 down_right: Point {
-//                     x: x,
-//                     y: y.checked_add(square_size)?.checked_add(square_size)?,
-//                 },
-//             })
-//         })();
-//
-//         if let Some(sq) = square
-//             && matches!(get(matrix, sq.up_left.x, sq.up_left.y), Some('#'))
-//             && matches!(get(matrix, sq.down_left.x, sq.down_left.y), Some('#'))
-//             && matches!(get(matrix, sq.up_right.x, sq.up_right.y), Some('#'))
-//             && matches!(get(matrix, sq.down_right.x, sq.down_right.y), Some('#'))
-//         {
-//             squares.push(sq);
-//         }
-//     }
-//     squares
-// }
 
 #[cfg(test)]
 mod tests {
@@ -421,11 +399,11 @@ mod tests {
     }
 
     #[rstest]
-    // #[case(Some(SMALL_TEST_INPUT_DATA_1))]
+    #[case(Some(SMALL_TEST_INPUT_DATA_1))]
     #[case(Some(SMALL_TEST_INPUT_DATA_11))]
-    // #[case(Some(SMALL_TEST_INPUT_DATA_12))]
-    // #[case(Some(SMALL_TEST_INPUT_DATA_18))]
-    // #[case(Some(SMALL_TEST_INPUT_DATA_13))]
+    #[case(Some(SMALL_TEST_INPUT_DATA_12))]
+    #[case(Some(SMALL_TEST_INPUT_DATA_18))]
+    #[case(Some(SMALL_TEST_INPUT_DATA_13))]
     fn part_2_cases_1_square(#[case] input: Option<&str>) {
         assert_eq!(super::part_2(input), 1);
     }
@@ -450,6 +428,6 @@ mod tests {
 
     #[test]
     fn part_2_big_input() {
-        assert_eq!(super::part_2(None), 298);
+        assert_eq!(super::part_2(None), 1119);
     }
 }
