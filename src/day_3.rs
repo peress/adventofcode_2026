@@ -19,7 +19,12 @@ struct Square {
 
 impl Square {
     fn corners(&self) -> [&Point; 4] {
-        [&self.up_left, &self.up_right, &self.down_right, &self.down_left]
+        [
+            &self.up_left,
+            &self.up_right,
+            &self.down_right,
+            &self.down_left,
+        ]
     }
     fn sorted(&self) -> [&Point; 4] {
         let mut c = self.corners();
@@ -33,7 +38,7 @@ impl Square {
         dx * dx + dy * dy
     }
 
-    fn is_square(up_left: &Point, up_right: &Point,down_left: &Point,down_right: &Point ) -> bool {
+    fn is_square(up_left: &Point, up_right: &Point, down_left: &Point, down_right: &Point) -> bool {
         let mut d = [
             Self::square_dist(up_left, up_right),
             Self::square_dist(up_left, down_left),
@@ -49,17 +54,22 @@ impl Square {
         // 1. Side > 0 (distinct points)
         // 2. 4 equal sides
         // 3. 2 equal diagonals, equal to twice the square of the side
-        d[0] > 0
-            && d[0] == d[1]
-            && d[1] == d[2]
-            && d[2] == d[3]
-            && d[4] == d[5]
-            && d[4] == 2 * d[0]
+        d[0] > 0 && d[0] == d[1] && d[1] == d[2] && d[2] == d[3] && d[4] == d[5] && d[4] == 2 * d[0]
     }
 
-    pub fn new(up_left: Point, up_right: Point,down_left: Point,down_right: Point ) -> Result<Self, &'static str> {
-        if Self::is_square(&up_left, &up_right, &down_left, &down_right ) {
-            Ok(Self { up_left: up_left, up_right: up_right, down_left: down_left, down_right: down_right })
+    pub fn new(
+        up_left: Point,
+        up_right: Point,
+        down_left: Point,
+        down_right: Point,
+    ) -> Result<Self, &'static str> {
+        if Self::is_square(&up_left, &up_right, &down_left, &down_right) {
+            Ok(Self {
+                up_left: up_left,
+                up_right: up_right,
+                down_left: down_left,
+                down_right: down_right,
+            })
         } else {
             Err("Not a valid square")
         }
@@ -173,8 +183,8 @@ fn find_squares_all_rotations(
     matrix_size: &usize,
 ) -> HashSet<Square> {
     let mut squares: HashSet<Square> = HashSet::new();
-    let mut x = up_left_point.x;
-    let mut y = up_left_point.y;
+    let x = up_left_point.x;
+    let y = up_left_point.y;
     let mut square: Option<Square>;
     let mut corners: [&Point; 4];
     let mut square_size = 0;
@@ -184,7 +194,7 @@ fn find_squares_all_rotations(
         square_size += 1;
 
         square = (|| {
-               Square::new(
+            Square::new(
                 Point {
                     x: up_left_point.x,
                     y: up_left_point.y,
@@ -193,15 +203,16 @@ fn find_squares_all_rotations(
                     x: x.checked_add(square_size)?,
                     y: up_left_point.y,
                 },
-                 Point {
+                Point {
                     x,
                     y: y.checked_add(square_size)?,
                 },
-                 Point {
+                Point {
                     x: x.checked_add(square_size)?,
                     y: y.checked_add(square_size)?,
                 },
-               ).ok()
+            )
+            .ok()
         })();
 
         if let Some(sq) = square {
@@ -218,25 +229,25 @@ fn find_squares_all_rotations(
             // square rotated
             square = (|| {
                 Square::new(
-                     Point {
+                    Point {
                         x: up_left_point.x,
                         y: up_left_point.y,
                     },
-                     Point {
+                    Point {
                         x: x.checked_add(square_size)?,
                         y: y.checked_sub(rotation)?,
                     },
-                     Point {
+                    Point {
                         x: x.checked_add(rotation)?,
                         y: y.checked_add(square_size)?,
                     },
-                     Point {
+                    Point {
                         x: x.checked_add(square_size).unwrap().checked_add(rotation)?,
                         y: y.checked_add(square_size).unwrap().checked_sub(rotation)?,
                     },
-                ).ok()
+                )
+                .ok()
             })();
-
 
             if let Some(sq) = square {
                 corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
@@ -254,21 +265,21 @@ fn find_squares_all_rotations(
                     x: up_left_point.x,
                     y: up_left_point.y,
                 },
-                 Point {
+                Point {
                     x: x.checked_add(square_size)?,
                     y: square_size.checked_sub(y)?,
                 },
-                 Point {
+                Point {
                     x: (square_size * 2).checked_add(x)?,
                     y,
                 },
-                 Point {
+                Point {
                     x: x.checked_add(square_size)?,
                     y: y.checked_add(square_size)?,
                 },
-                ).ok()
-            })();
-
+            )
+            .ok()
+        })();
 
         if let Some(sq) = square {
             corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
@@ -284,25 +295,26 @@ fn find_squares_all_rotations(
             rotation += 1;
 
             square = (|| {
-            Square::new(
-                     Point {
+                Square::new(
+                    Point {
                         x: up_left_point.x,
                         y: up_left_point.y,
                     },
-                     Point {
+                    Point {
                         x: x.checked_add(square_size)?,
                         y: y.checked_add(rotation)?,
                     },
-                     Point {
+                    Point {
                         x: x.checked_sub(rotation)?,
                         y: y.checked_add(square_size)?,
                     },
-                     Point {
+                    Point {
                         x: x.checked_add(square_size).unwrap().checked_sub(rotation)?,
                         y: y.checked_add(square_size).unwrap().checked_add(rotation)?,
                     },
-            ).ok()
-        })();
+                )
+                .ok()
+            })();
 
             if let Some(sq) = square {
                 corners = [&sq.up_left, &sq.down_left, &sq.up_right, &sq.down_right];
