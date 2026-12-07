@@ -20,7 +20,7 @@ pub fn part_1(input_path: Option<&str>) -> u32 {
 fn discover_instructions(barcode: &str) -> u32 {
     let mut distinct_chars = max(1, barcode.chars().filter(|char| {char != &'?'}).collect::<HashSet<_>>().len());
 
-    while (distinct_chars < barcode.len() && !analyse_barcode(barcode, &distinct_chars)){
+    while distinct_chars < barcode.len() && !analyse_barcode(barcode, &distinct_chars){
         distinct_chars +=1;
     }
 
@@ -32,7 +32,8 @@ fn analyse_barcode(barcode: &str, chunk_size: &usize) -> bool{
     let mut barcode_as_chunks = chars_as_vec.chunks(*chunk_size);
     let first_chunk = barcode_as_chunks.next().unwrap();
 
-    for chunk in barcode_as_chunks.next(){
+    for chunk in barcode_as_chunks.by_ref(){
+        dbg!(first_chunk, chunk);
         if !first_chunk.iter().zip(chunk.iter()).all(|(char1, char2)| {*char1 == *char2 || *char2 == '?'|| *char1 == '?'}) {
         return false
         }
@@ -50,11 +51,14 @@ mod tests {
     const SMALL_TEST_INPUT_DATA_4: &str = "??bg?v??";
     const SMALL_TEST_INPUT_DATA_5: &str = "??b?????";
     const SMALL_TEST_INPUT_DATA_6: &str = "???";
+    const SMALL_TEST_INPUT_DATA_7: &str = "rrrrrrrb";
+    const SMALL_TEST_INPUT_DATA_8: &str = "??oyo??v";
+    const SMALL_TEST_INPUT_DATA_9: &str = "??v?gg??";
 
 
     #[test]
     fn part_1_big_input() {
-        //7342 too low
+        //7657 too low
         assert_eq!(super::part_1(None), 7918);
     }
 
@@ -74,8 +78,20 @@ mod tests {
     }
 
     #[test]
-    fn part_1_instr_4() {
-        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_4), 4);
+    fn part_1_instr_6() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_8), 6);
+    }
+
+    #[rstest]
+    #[case(SMALL_TEST_INPUT_DATA_9)]
+    #[case(SMALL_TEST_INPUT_DATA_4)]
+    fn part_1_instr_4(#[case] input: &str) {
+        assert_eq!(super::discover_instructions(input), 4);
+    }
+
+    #[test]
+    fn part_1_instr_8() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_7), 8);
     }
 
 
