@@ -1,7 +1,7 @@
 use std::cmp::{max, min};
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 
 const EXERCISE_INPUT_DATA: &str = "tests/data/day_4/day_4_part_1.txt";
 
@@ -10,7 +10,7 @@ pub fn part_1(input_path: Option<&str>) -> u32 {
     let reader = BufReader::new(file);
     let mut total_instructions = 0;
 
-    for barcode in reader.lines(){
+    for barcode in reader.lines() {
         total_instructions += discover_instructions(barcode.unwrap().as_str());
     }
 
@@ -18,27 +18,57 @@ pub fn part_1(input_path: Option<&str>) -> u32 {
 }
 
 fn discover_instructions(barcode: &str) -> u32 {
-    let mut distinct_chars = max(1, barcode.chars().filter(|char| {char != &'?'}).collect::<HashSet<_>>().len());
+    let mut distinct_chars = max(
+        1,
+        barcode
+            .chars()
+            .filter(|char| char != &'?')
+            .collect::<HashSet<_>>()
+            .len(),
+    );
 
-    while distinct_chars < barcode.len() && !analyse_barcode(barcode, &distinct_chars){
-        distinct_chars +=1;
+    while distinct_chars < barcode.len() && !analyse_barcode(barcode, &distinct_chars) {
+        distinct_chars += 1;
     }
 
     distinct_chars as u32
 }
 
-fn analyse_barcode(barcode: &str, chunk_size: &usize) -> bool{
+fn analyse_barcode(barcode: &str, chunk_size: &usize) -> bool {
     let chars_as_vec: Vec<char> = barcode.chars().collect();
     let mut barcode_as_chunks = chars_as_vec.chunks(*chunk_size);
-    let first_chunk = barcode_as_chunks.next().unwrap();
+    let mut aux: Vec<char> = Vec::with_capacity(*chunk_size);
+    let mut cycles = 0;
 
-    for chunk in barcode_as_chunks.by_ref(){
-        dbg!(first_chunk, chunk);
-        if !first_chunk.iter().zip(chunk.iter()).all(|(char1, char2)| {*char1 == *char2 || *char2 == '?'|| *char1 == '?'}) {
-        return false
+    for chunk in barcode_as_chunks.by_ref() {
+        for char in chunk.iter() {
+            if (aux.get(cycles).is_none()) {
+                aux.insert(cycles, *char)
+            } else {
+                let char_at_position = aux.get(cycles).unwrap();
+                // replace ? by specific char
+                if char_at_position == &'?' && *char != '?' {
+                    aux[cycles] = *char
+                } else {
+                    if !(*char_at_position == *char || *char == '?' || char_at_position == &'?') {
+                        return false;
+                    }
+                }
+            }
+
+            cycles += 1;
         }
+        cycles = 0;
     }
     true
+}
+
+pub fn part_2(input_path: Option<&str>) -> u32 {
+    let mut file = File::open(input_path.unwrap_or_else(|| EXERCISE_INPUT_DATA)).unwrap();
+    let mut content = String::new();
+    file.read_to_string(&mut content);
+
+    discover_instructions(    &content.replace('\n', ""))
 }
 
 #[cfg(test)]
@@ -54,12 +84,11 @@ mod tests {
     const SMALL_TEST_INPUT_DATA_7: &str = "rrrrrrrb";
     const SMALL_TEST_INPUT_DATA_8: &str = "??oyo??v";
     const SMALL_TEST_INPUT_DATA_9: &str = "??v?gg??";
-
+    const SMALL_TEST_INPUT_DATA_10: &str = "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r";
 
     #[test]
     fn part_1_big_input() {
-        //7657 too low
-        assert_eq!(super::part_1(None), 7918);
+        assert_eq!(super::part_1(None), 7874);
     }
 
     #[test]
@@ -94,11 +123,20 @@ mod tests {
         assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_7), 8);
     }
 
-
     #[rstest]
     #[case(SMALL_TEST_INPUT_DATA_5)]
     #[case(SMALL_TEST_INPUT_DATA_6)]
     fn part_1_instr_1(#[case] input: &str) {
         assert_eq!(super::discover_instructions(input), 1);
+    }
+
+    #[test]
+    fn part_2_big_input() {
+        assert_eq!(super::part_2(None), 1772);
+    }
+
+    #[test]
+    fn part_2_instr_16() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_10), 16);
     }
 }
