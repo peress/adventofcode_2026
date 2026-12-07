@@ -1,0 +1,88 @@
+use std::cmp::{max, min};
+use std::collections::HashSet;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+
+const EXERCISE_INPUT_DATA: &str = "tests/data/day_4/day_4_part_1.txt";
+
+pub fn part_1(input_path: Option<&str>) -> u32 {
+    let file = File::open(input_path.unwrap_or_else(|| EXERCISE_INPUT_DATA)).unwrap();
+    let reader = BufReader::new(file);
+    let mut total_instructions = 0;
+
+    for barcode in reader.lines(){
+        total_instructions += discover_instructions(barcode.unwrap().as_str());
+    }
+
+    total_instructions
+}
+
+fn discover_instructions(barcode: &str) -> u32 {
+    let mut distinct_chars = max(1, barcode.chars().filter(|char| {char != &'?'}).collect::<HashSet<_>>().len());
+
+    while (distinct_chars < barcode.len() && !analyse_barcode(barcode, &distinct_chars)){
+        distinct_chars +=1;
+    }
+
+    distinct_chars as u32
+}
+
+fn analyse_barcode(barcode: &str, chunk_size: &usize) -> bool{
+    let chars_as_vec: Vec<char> = barcode.chars().collect();
+    let mut barcode_as_chunks = chars_as_vec.chunks(*chunk_size);
+    let first_chunk = barcode_as_chunks.next().unwrap();
+
+    for chunk in barcode_as_chunks.next(){
+        if !first_chunk.iter().zip(chunk.iter()).all(|(char1, char2)| {*char1 == *char2 || *char2 == '?'|| *char1 == '?'}) {
+        return false
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    const SMALL_TEST_INPUT_DATA_1: &str = "rgbrgbrgbr";
+    const SMALL_TEST_INPUT_DATA_2: &str = "?rv";
+    const SMALL_TEST_INPUT_DATA_3: &str = "o??v???y";
+    const SMALL_TEST_INPUT_DATA_4: &str = "??bg?v??";
+    const SMALL_TEST_INPUT_DATA_5: &str = "??b?????";
+    const SMALL_TEST_INPUT_DATA_6: &str = "???";
+
+
+    #[test]
+    fn part_1_big_input() {
+        //7342 too low
+        assert_eq!(super::part_1(None), 7918);
+    }
+
+    #[test]
+    fn part_1_instr_3() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_1), 3);
+    }
+
+    #[test]
+    fn part_1_instr_2() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_2), 2);
+    }
+
+    #[test]
+    fn part_1_instr_5() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_3), 5);
+    }
+
+    #[test]
+    fn part_1_instr_4() {
+        assert_eq!(super::discover_instructions(SMALL_TEST_INPUT_DATA_4), 4);
+    }
+
+
+    #[rstest]
+    #[case(SMALL_TEST_INPUT_DATA_5)]
+    #[case(SMALL_TEST_INPUT_DATA_6)]
+    fn part_1_instr_1(#[case] input: &str) {
+        assert_eq!(super::discover_instructions(input), 1);
+    }
+}
