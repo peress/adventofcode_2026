@@ -1,5 +1,5 @@
 use itertools::Itertools;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 const EXERCISE_INPUT_DATA: &str = "[/3] [1->9] [oct] [*5] [2] [0->9] [3] [bksp] [*9]";
 
@@ -59,7 +59,7 @@ fn part_1(input_data: Option<&str>, max_button_presses: u32) -> u32 {
 
     for combination in all_possible_combinations {
         for command in combination.iter().by_ref() {
-            sum = process_instruction(parse_instruction(command).unwrap(), &mut sum);
+            sum = process_instruction(&parse_instruction(command).unwrap(), &mut sum);
         }
         combination_values.insert(sum);
         sum = 0;
@@ -68,44 +68,38 @@ fn part_1(input_data: Option<&str>, max_button_presses: u32) -> u32 {
 }
 
 fn part_2(input_data: Option<&str>) -> u32 {
-    let input_as_vec: Vec<&str> = input_data
+    let input_as_vec: Vec<Instruction> = input_data
         .unwrap_or_else(|| EXERCISE_INPUT_DATA)
         .split_whitespace()
+        .map(|command| parse_instruction(command).unwrap())
         .collect();
-    let mut combination_values: HashSet<u32> = HashSet::new();
-    let mut sum: u32 = 0;
+
+    let mut queue: VecDeque<u32> = VecDeque::from([0]);
+    let mut visited: HashSet<u32> = HashSet::from([0]);
     let mut temp_number: u32 = 0;
 
-    let all_possible_combinations: Vec<Vec<&str>> = (0..=input_as_vec.len())
-        .flat_map(|len| {
-            itertools::repeat_n(input_as_vec.iter().copied(), len).multi_cartesian_product()
-        })
-        .collect();
+    while let Some(node) = queue.pop_front() {
+        for instruction in &input_as_vec {
+            temp_number = process_instruction(&instruction, &node);
 
-    for combination in all_possible_combinations {
-        for command in combination.iter().by_ref() {
-            temp_number = process_instruction(parse_instruction(command).unwrap(), &mut sum);
-
-            if temp_number > 10_000 {
-                break;
-            } else {
-                sum = temp_number;
+            if temp_number < 10_000 {
+                if visited.insert(temp_number) {
+                    queue.push_back(temp_number);
+                }
             }
         }
-        combination_values.insert(sum);
-        sum = 0;
     }
-    combination_values.iter().sum()
+    visited.iter().sum()
 }
 
-fn process_instruction(instruction: Instruction, accumulator: &mut u32) -> u32 {
+fn process_instruction(instruction: &Instruction, accumulator: &u32) -> u32 {
     match instruction {
         Instruction::Value(a) => (*accumulator * 10) + a,
         Instruction::Multiply(a) => *accumulator * a,
         Instruction::Divide(a) => *accumulator / a,
         Instruction::Transform(a, b) => accumulator
             .to_string()
-            .replace(a, &b.to_string())
+            .replace(*a, &b.to_string())
             .parse()
             .unwrap(),
         Instruction::Oct => format!("{:o}", *accumulator).parse().unwrap(),
@@ -131,13 +125,16 @@ mod tests {
 
     #[test]
     fn part_1_instr_value() {
-        assert_eq!(super::process_instruction(Instruction::Value(1), &mut 0), 1);
+        assert_eq!(
+            super::process_instruction(&Instruction::Value(1), &mut 0),
+            1
+        );
     }
 
     #[test]
     fn part_1_instr_multiply() {
         assert_eq!(
-            super::process_instruction(Instruction::Multiply(9), &mut 9),
+            super::process_instruction(&Instruction::Multiply(9), &mut 9),
             81
         );
     }
@@ -145,7 +142,7 @@ mod tests {
     #[test]
     fn part_1_instr_divide() {
         assert_eq!(
-            super::process_instruction(Instruction::Divide(2), &mut 41),
+            super::process_instruction(&Instruction::Divide(2), &mut 41),
             20
         );
     }
@@ -153,28 +150,28 @@ mod tests {
     #[test]
     fn part_1_instr_transform() {
         assert_eq!(
-            super::process_instruction(Instruction::Transform('1', '9'), &mut 81),
+            super::process_instruction(&Instruction::Transform('1', '9'), &mut 81),
             89
         );
     }
 
     #[test]
     fn part_1_instr_oct() {
-        assert_eq!(super::process_instruction(Instruction::Oct, &mut 22), 26);
+        assert_eq!(super::process_instruction(&Instruction::Oct, &mut 22), 26);
     }
 
     #[test]
     fn part_1_instr_bksp() {
-        assert_eq!(super::process_instruction(Instruction::Bksp, &mut 22), 2);
+        assert_eq!(super::process_instruction(&Instruction::Bksp, &mut 22), 2);
     }
 
-    // #[test]
-    // fn part_2_big_input() {
-    //     assert_eq!(super::part_2(None), 17816);
-    // }
-    //
-    // #[test]
-    // fn part_2() {
-    //     assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_1)), 4268);
-    // }
+    #[test]
+    fn part_2_big_input() {
+        assert_eq!(super::part_2(None), 39998223);
+    }
+
+    #[test]
+    fn part_2() {
+        assert_eq!(super::part_2(Some(SMALL_TEST_INPUT_DATA_1)), 35332647);
+    }
 }
