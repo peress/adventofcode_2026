@@ -177,8 +177,7 @@ fn part_2(input_path: &str, anchor_points: Vec<Point>, lookup_id: &str) -> Point
                 let distance_to_lookup_id = path
                     .iter()
                     .position(|node| *node == lookup_id)
-                    .unwrap()
-                    + 1;
+                    .unwrap();
 
                 anchors.push(Anchor {
                     coordinates: anchor_points.iter().find(|anchor| &*anchor.id == *node).unwrap().clone(),
@@ -216,6 +215,32 @@ mod tests {
     #[test]
     fn part_1_big_input() {
         assert_eq!(super::part_1(SMALL_TEST_INPUT_DATA_2), 827);
+    }
+
+    #[test]
+    fn part_2_small_input() {
+        let anchor_points = vec![
+            Point {
+                x: 11,
+                y: 20,
+                id: Box::<str>::from("1"),
+            },
+            Point {
+                x: 10,
+                y: 22,
+                id: Box::<str>::from("2"),
+            },
+            Point {
+                x: 12,
+                y: 20,
+                id: Box::<str>::from("3"),
+            },
+        ];
+        let lookup_id = "7";
+        assert_eq!(
+            super::part_2(SMALL_TEST_INPUT_DATA_1, anchor_points, lookup_id),
+            Point { x: 12, y: 22, id: Box::from(lookup_id) }
+        );
     }
 
     #[test]
