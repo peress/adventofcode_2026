@@ -1,5 +1,5 @@
-use std::cell::OnceCell;
 use itertools::Itertools;
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 
@@ -48,25 +48,26 @@ fn paths_to_all_nodes<'a>(
     let mut visited_nodes: HashSet<&str> = HashSet::from([node_a]);
 
     while let Some(node) = paths_to_explore.pop_front() {
-        if node.len() > *cutoff_distance as usize {
-            break;
-        }
-        let adjacent_nodes: Vec<&&str> = map
-            .get(*node.last().unwrap())
-            .unwrap()
-            .iter()
-            .filter(|possible_node| !visited_nodes.contains(*possible_node))
-            .collect();
+        if node.len() <= *cutoff_distance as usize {
+            let adjacent_nodes: Vec<&&str> = map
+                .get(*node.last().unwrap())
+                .unwrap()
+                .iter()
+                .filter(|possible_node| !visited_nodes.contains(*possible_node))
+                .collect();
 
-        if adjacent_nodes.is_empty() {
-            final_paths.push(node)
-        } else {
-            for adjacent_node in adjacent_nodes {
-                let mut next_path = node.clone();
-                next_path.push(adjacent_node);
-                paths_to_explore.push_back(next_path);
-                visited_nodes.insert(adjacent_node);
+            if adjacent_nodes.is_empty() {
+                final_paths.push(node)
+            } else {
+                for adjacent_node in adjacent_nodes {
+                    let mut next_path = node.clone();
+                    next_path.push(adjacent_node);
+                    paths_to_explore.push_back(next_path);
+                    visited_nodes.insert(adjacent_node);
+                }
             }
+        } else {
+            final_paths.push(node)
         }
     }
     Some(final_paths)
@@ -153,19 +154,22 @@ fn part_2(input_path: &str, anchor_points: &mut Vec<Point>, lookup_id: &str) -> 
         }
     }
 
-     distances.get().unwrap().2
+    distances
+        .get()
+        .unwrap()
+        .2
         .iter()
         .enumerate()
         .find_map(|(y, row)| {
-                row.iter()
-                    .position(|&cell| cell == lookup_id)
-                    .map(|x| Point {
-                        x: x as u32  + distances.get().unwrap().0,
-                        y: y as u32 + distances.get().unwrap().1 ,
-                        id: lookup_id.to_string(),
-                    })
-        }).unwrap()
-
+            row.iter()
+                .position(|&cell| cell == lookup_id)
+                .map(|x| Point {
+                    x: x as u32 + distances.get().unwrap().0,
+                    y: y as u32 + distances.get().unwrap().1,
+                    id: lookup_id.to_string(),
+                })
+        })
+        .unwrap()
 }
 
 fn rotate_90<'a>(matrix: &[Vec<&'a str>]) -> Vec<Vec<&'a str>> {
@@ -217,7 +221,8 @@ fn fill_nodes_in_rows<'a>(
 
     for row in matrix.iter_mut() {
         if row[1] == NO_VALUE {
-            let path = paths_to_all_nodes(&map, row[0], &u32::MAX)
+            let paths = paths_to_all_nodes(&map, row[0], &u32::MAX);
+            let path = paths
                 .unwrap()
                 .into_iter()
                 .filter(|path| path.contains(&row[matrix_usize]))
@@ -226,6 +231,13 @@ fn fill_nodes_in_rows<'a>(
                         path.truncate(idx + 1);
                     }
                     path
+                })
+                .filter(|path| {
+                    path.first()
+                        .is_some_and(|first_node| first_node == &row[0])
+                        && path
+                        .last()
+                        .is_some_and(|last_node| last_node == &row[matrix_usize])
                 })
                 .find(|path| path.len() == *matrix_size as usize)
                 .unwrap();
@@ -244,56 +256,65 @@ fn fill_frontier_nodes<'a>(
     corners: &Vec<&'a str>,
 ) {
     matrix[0][0] = corners[0];
-    let mut paths_in_edges = paths_to_all_nodes(&map, matrix[0][0], matrix_size).unwrap();
+    let matrix_usize = (*matrix_size - 1) as usize;
+    let mut paths_in_edges =
+        paths_to_all_nodes(&map, matrix[0][0], &(matrix_usize as u32)).unwrap();
     let bottom_right_node: &str = corners
         .iter()
         .find(|corner| !paths_in_edges.iter().flatten().contains(corner))
         .unwrap();
-    let matrix_usize = (*matrix_size - 1) as usize;
     matrix[matrix_usize][matrix_usize] = bottom_right_node;
-    paths_in_edges.extend(paths_to_all_nodes(&map, bottom_right_node, matrix_size).unwrap());
+    paths_in_edges
+        .extend(paths_to_all_nodes(&map, bottom_right_node, &(matrix_usize as u32)).unwrap());
     // dbg!(&paths_in_edges);
 
-    paths_in_edges.into_iter().for_each(|path| {
-        match path[0] {
-            origin if origin == matrix[0][0] && matrix[0][1] == NO_VALUE => {
-                //Top-Left to Top-Right
-                for node_enumerated in path.iter().enumerate() {
-                    matrix[0][node_enumerated.0] = node_enumerated.1;
+    paths_in_edges
+        .into_iter()
+        .filter(|path| {
+            path.first()
+                .is_some_and(|first_node| corners.contains(first_node))
+                && path
+                    .last()
+                    .is_some_and(|last_node| corners.contains(last_node))
+        })
+        .for_each(|path| {
+            match (path[0], path[matrix_usize]) {
+                (origin, _) if origin == matrix[0][0] && matrix[0][1] == NO_VALUE => {
+                    //Top-Left to Top-Right
+                    for node_enumerated in path.iter().enumerate() {
+                        matrix[0][node_enumerated.0] = node_enumerated.1;
+                    }
+                }
+                (origin, _) if origin == matrix[0][0] && matrix[1][0] == NO_VALUE => {
+                    //Top-Left to Bottom-Left
+                    for node_enumerated in path.iter().enumerate() {
+                        matrix[node_enumerated.0][0] = node_enumerated.1;
+                    }
+                }
+                (origin, destiny)
+                    if origin == matrix[matrix_usize][matrix_usize]
+                        && matrix[0][matrix_usize] == destiny =>
+                {
+                    //Bottom-Right to Top-Right
+                    for node_enumerated in path.iter().enumerate() {
+                        matrix[matrix_usize - node_enumerated.0][matrix_usize] = node_enumerated.1;
+                    }
+                }
+                (origin, destiny)
+                    if origin == matrix[matrix_usize][matrix_usize]
+                        && matrix[matrix_usize][0] == destiny =>
+                {
+                    //Bottom-Right to Bottom-Left
+                    for node_enumerated in path.iter().enumerate() {
+                        matrix[matrix_usize][matrix_usize - node_enumerated.0] = node_enumerated.1;
+                    }
+                }
+                _ => {
+                    panic!()
                 }
             }
-            origin if origin == matrix[0][0] && matrix[1][0] == NO_VALUE => {
-                //Top-Left to Bottom-Left
-                for node_enumerated in path.iter().enumerate() {
-                    matrix[node_enumerated.0][0] = node_enumerated.1;
-                }
-            }
-            origin
-                if origin == matrix[matrix_usize][matrix_usize]
-                    && matrix[matrix_usize][matrix_usize - 1] == NO_VALUE =>
-            {
-                //Bottom-Right to Top-Right
-                for node_enumerated in path.iter().enumerate() {
-                    matrix[matrix_usize][matrix_usize - node_enumerated.0] = node_enumerated.1;
-                }
-            }
-            origin
-                if origin == matrix[matrix_usize][matrix_usize]
-                    && matrix[matrix_usize - 1][matrix_usize] == NO_VALUE =>
-            {
-                //Bottom-Right to Bottom-Left
-                for node_enumerated in path.iter().enumerate() {
-                    matrix[matrix_usize - node_enumerated.0][matrix_usize] = node_enumerated.1;
-                }
-            }
-            _ => {
-                panic!()
-            }
-        }
-    })
+        })
 }
-
-
 
 fn find_corners<'a>(map: &mut HashMap<&'a str, HashSet<&str>>) -> Vec<&'a str> {
     let least_connections = map.values().map(|set| set.len()).min().unwrap();
@@ -306,7 +327,7 @@ fn find_corners<'a>(map: &mut HashMap<&'a str, HashSet<&str>>) -> Vec<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use crate::day_6::{Point};
+    use crate::day_6::Point;
     use rstest::rstest;
 
     const SMALL_TEST_INPUT_DATA_1: &str = "tests/data/day_6/day_6_small_input.txt";
@@ -330,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn part_2_small_input() {
+    fn day_6_part_2_small_input() {
         let mut anchor_points = vec![
             Point {
                 x: 11,
@@ -364,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn part_2_big_input() {
+    fn day_6_part_2_big_input() {
         let mut anchor_points = vec![
             Point {
                 x: 47,
