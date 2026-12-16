@@ -1,4 +1,4 @@
-use std::cmp::{max, min};
+use std::cmp::max;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read};
@@ -42,7 +42,7 @@ fn analyse_barcode(barcode: &str, chunk_size: &usize) -> bool {
 
     for chunk in barcode_as_chunks.by_ref() {
         for char in chunk.iter() {
-            if (aux.get(cycles).is_none()) {
+            if aux.get(cycles).is_none() {
                 aux.insert(cycles, *char)
             } else {
                 let char_at_position = aux.get(cycles).unwrap();

@@ -2,7 +2,6 @@ use std::cell::OnceCell;
 use itertools::Itertools;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
-use std::fs::set_times_nofollow;
 
 fn part_1(input_path: &str) -> u32 {
     let input = fs::read_to_string(input_path).unwrap();
@@ -80,43 +79,6 @@ struct Point {
     id: String,
 }
 
-#[derive(Debug)]
-enum CornerLocation {
-    UpLeft,
-    UpRight,
-    DownLeft,
-    DownRight,
-}
-
-impl CornerLocation {
-    const ALL: [CornerLocation; 4] = [
-        CornerLocation::UpLeft,
-        CornerLocation::UpRight,
-        CornerLocation::DownLeft,
-        CornerLocation::DownRight,
-    ];
-}
-
-#[derive(Debug)]
-struct Corner<'a> {
-    id: &'a str,
-    location: CornerLocation,
-}
-
-struct Node<'a> {
-    id: &'a str,
-    up: &'a str,
-    down: &'a str,
-    left: &'a str,
-    right: &'a str,
-}
-
-struct Anchor {
-    coordinates: Point,
-    goal_id: String,
-    distance_to_goal_id: u32,
-}
-
 const NO_VALUE: &'static str = ".";
 
 fn part_2(input_path: &str, anchor_points: &mut Vec<Point>, lookup_id: &str) -> Point {
@@ -139,7 +101,6 @@ fn part_2(input_path: &str, anchor_points: &mut Vec<Point>, lookup_id: &str) -> 
     let mut matrix: Vec<Vec<&str>> =
         vec![vec![NO_VALUE; square_size as usize]; square_size as usize];
 
-    // mark_corners_in_map(&corners, &mut matrix, square_size - 1);
     fill_frontier_nodes(&mut matrix, &map, &square_size, &corners);
     fill_nodes_in_rows(&mut matrix, &map, &square_size);
 
@@ -255,8 +216,8 @@ fn fill_nodes_in_rows<'a>(
     let matrix_usize = (*matrix_size - 1) as usize;
 
     for row in matrix.iter_mut() {
-        if (row[1] == NO_VALUE) {
-            let mut path = paths_to_all_nodes(&map, row[0], &u32::MAX)
+        if row[1] == NO_VALUE {
+            let path = paths_to_all_nodes(&map, row[0], &u32::MAX)
                 .unwrap()
                 .into_iter()
                 .filter(|path| path.contains(&row[matrix_usize]))
@@ -294,20 +255,20 @@ fn fill_frontier_nodes<'a>(
     // dbg!(&paths_in_edges);
 
     paths_in_edges.into_iter().for_each(|path| {
-        match (path[0]) {
-            (origin) if origin == matrix[0][0] && matrix[0][1] == NO_VALUE => {
+        match path[0] {
+            origin if origin == matrix[0][0] && matrix[0][1] == NO_VALUE => {
                 //Top-Left to Top-Right
                 for node_enumerated in path.iter().enumerate() {
                     matrix[0][node_enumerated.0] = node_enumerated.1;
                 }
             }
-            (origin) if origin == matrix[0][0] && matrix[1][0] == NO_VALUE => {
+            origin if origin == matrix[0][0] && matrix[1][0] == NO_VALUE => {
                 //Top-Left to Bottom-Left
                 for node_enumerated in path.iter().enumerate() {
                     matrix[node_enumerated.0][0] = node_enumerated.1;
                 }
             }
-            (origin)
+            origin
                 if origin == matrix[matrix_usize][matrix_usize]
                     && matrix[matrix_usize][matrix_usize - 1] == NO_VALUE =>
             {
@@ -316,7 +277,7 @@ fn fill_frontier_nodes<'a>(
                     matrix[matrix_usize][matrix_usize - node_enumerated.0] = node_enumerated.1;
                 }
             }
-            (origin)
+            origin
                 if origin == matrix[matrix_usize][matrix_usize]
                     && matrix[matrix_usize - 1][matrix_usize] == NO_VALUE =>
             {
@@ -332,37 +293,7 @@ fn fill_frontier_nodes<'a>(
     })
 }
 
-fn get_nodes_to_connect<'a>(
-    node: &str,
-    map_connections: &'a HashMap<&str, HashSet<&'a str>>,
-) -> &'a HashSet<&'a str> {
-    map_connections.get(node).unwrap()
-}
 
-fn get_node_in_matrix<'a, 'b>(
-    x: usize,
-    y: usize,
-    matrix: &'b [Vec<&'a str>],
-) -> Option<&'b &'a str> {
-    matrix.get(y)?.get(x)
-}
-
-fn mark_corners_in_map<'a>(
-    corners: &Vec<Corner<'a>>,
-    matrix: &mut Vec<Vec<&'a str>>,
-    square_size: u32,
-) {
-    for corner in corners {
-        match corner.location {
-            CornerLocation::UpLeft => matrix[0][0] = &*corner.id,
-            CornerLocation::UpRight => matrix[square_size as usize][0] = &*corner.id,
-            CornerLocation::DownLeft => matrix[0][square_size as usize] = &*corner.id,
-            CornerLocation::DownRight => {
-                matrix[square_size as usize][square_size as usize] = &*corner.id
-            }
-        }
-    }
-}
 
 fn find_corners<'a>(map: &mut HashMap<&'a str, HashSet<&str>>) -> Vec<&'a str> {
     let least_connections = map.values().map(|set| set.len()).min().unwrap();
@@ -371,22 +302,12 @@ fn find_corners<'a>(map: &mut HashMap<&'a str, HashSet<&str>>) -> Vec<&'a str> {
         .filter(|(_, set)| set.len() == least_connections)
         .map(|(&k, _)| k) // Dereferences &&'a str -> &'a str
         .collect()
-
-    // CornerLocation::ALL
-    //     .into_iter()
-    //     .zip(least_connected_nodes.iter().map(|s| **s))
-    //     .map(|pair| Corner {
-    //         id: pair.1,
-    //         location: pair.0,
-    //     })
-    //     .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::day_6::{Anchor, Point};
+    use crate::day_6::{Point};
     use rstest::rstest;
-    use std::collections::HashMap;
 
     const SMALL_TEST_INPUT_DATA_1: &str = "tests/data/day_6/day_6_small_input.txt";
     const SMALL_TEST_INPUT_DATA_2: &str = "tests/data/day_6/day_6_big_input.txt";
