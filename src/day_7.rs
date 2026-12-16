@@ -1,6 +1,5 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::fs;
-use std::str::Split;
 
 #[derive(Debug, Clone)]
 enum Instruction {
