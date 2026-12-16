@@ -3,7 +3,7 @@ use std::fs;
 
 #[derive(Debug, Clone)]
 enum Instruction {
-    Between(String, String), //todo consider &str ??
+    Between(String, String),
     At(i32, i32),
     From(i32, i32, String),
 }
@@ -43,12 +43,14 @@ fn find_coordinates(map: &mut HashMap<&str, Instruction>, search: &str) -> (i32,
                 }
             }
             Instruction::Between(left_node, right_node) => {
-                if let (Some(&Instruction::At(left_node_x, left_node_y)), Some(&Instruction::At(right_node_x, right_node_y)) ) =
-                    ( map.get(left_node.as_str()), map.get(right_node.as_str()))
+                if let (
+                    Some(&Instruction::At(left_node_x, left_node_y)),
+                    Some(&Instruction::At(right_node_x, right_node_y)),
+                ) = (map.get(left_node.as_str()), map.get(right_node.as_str()))
                 {
                     Some(Instruction::At(
-                        (right_node_x + left_node_x) /2,
-                        (right_node_y + left_node_y) /2,
+                        (right_node_x + left_node_x) / 2,
+                        (right_node_y + left_node_y) / 2,
                     ))
                 } else {
                     let (&left_forward_key, _) = map.get_key_value(left_node.as_str()).unwrap();
@@ -71,97 +73,7 @@ fn find_coordinates(map: &mut HashMap<&str, Instruction>, search: &str) -> (i32,
     };
     (x, y)
 }
-//         }
-//         Instruction::Between(left_node, right_node) => {
-//             // if let Instruction::At(left_node_x, left_node_y) = map.get(left_node.as_str()).unwrap() {
-//                 //                     // left_node is final
-//                 //
-//                 //                 }
-//                 //                     if let Instruction::At(right_node_x, right_node_y) = map.get(right_node.as_str()).unwrap() {
-//                 //                         // left_node and right_node are final
-//                 //                     }
-//                 //                 }
-//         }
-//         _ => {}
-//     }
-// }
 
-//     Instruction::Between(left_node, right_node) => {
-//                 if let Instruction::At(left_node_x, left_node_y) = map.get(left_node.as_str()).unwrap() {
-//                     // left_node is final
-//
-//                 }
-//                     if let Instruction::At(right_node_x, right_node_y) = map.get(right_node.as_str()).unwrap() {
-//                         // left_node and right_node are final
-//                     }
-//                 }
-//
-//             }
-//             match forward_instruction {
-//                 Instruction::At(x, y) => {
-//                 map.insert(
-//                 current_node,
-//                 Instruction::At(
-//                 (x as i32 + current_node_x) as u32,
-//                 (y as i32 + current_node_y) as u32,
-//                 ),
-//                 );
-//                 }
-//                 _ => {
-//                 let ( & next_key, _) =
-//                 map.get_key_value(from_forward_node.as_str()).unwrap();
-//                 nodes_to_discover.push_front(next_key);
-//                 }
-//             }
-//         }
-//         Instruction::From(current_node_x, current_node_y, forward_node) => {
-//             let forward_instruction = map.get(forward_node.as_str()).unwrap().clone();
-//             match forward_instruction {
-//                 Instruction::At(x, y) => {
-//                     map.insert(
-//                         current_node,
-//                         Instruction::At(
-//                             (x as i32 + current_node_x) as u32,
-//                             (y as i32 + current_node_y) as u32,
-//                         ),
-//                     );
-//                 }
-//                 Instruction::From(x, y, from_forward_node) => {
-//                     let forward_instruction =
-//                         map.get(from_forward_node.as_str()).unwrap().clone();
-//                     match forward_instruction {
-//                         Instruction::At(x, y) => {
-//                             map.insert(
-//                                 current_node,
-//                                 Instruction::At(
-//                                     (x as i32 + current_node_x) as u32,
-//                                     (y as i32 + current_node_y) as u32,
-//                                 ),
-//                             );
-//                         }
-//                         _ => {
-//                             let (&next_key, _) =
-//                                 map.get_key_value(from_forward_node.as_str()).unwrap();
-//                             nodes_to_discover.push_front(next_key);
-//                         }
-//                     }
-//                 }
-//                 Instruction::Between(node_a, node_b) => {
-//                     let (&next_key, _) = map.get_key_value(node_a.as_str()).unwrap();
-//                     nodes_to_discover.push_front(next_key);
-//                     let (&next_key, _) = map.get_key_value(node_b.as_str()).unwrap();
-//                     nodes_to_discover.push_front(next_key);
-//                 }
-//             }
-//         }
-//         _ => {}
-//     }
-// }
-// (1, 2)
-// }
-// SHOVEL
-// F C
-// F
 fn get_instruction(instruction: &str) -> Instruction {
     match instruction {
         at_string if at_string.contains("at") => at_string
@@ -204,12 +116,17 @@ mod tests {
 
     #[test]
     fn part_1_big_input() {
-        assert_eq!(super::part_1(SMALL_TEST_INPUT_DATA_1, "SHOVEL"), (10475, 11012));
+        assert_eq!(
+            super::part_1(SMALL_TEST_INPUT_DATA_1, "SHOVEL"),
+            (10475, 11012)
+        );
     }
 
     #[test]
     fn part_1_small_input() {
-        assert_eq!(super::part_1(SMALL_TEST_INPUT_DATA_2, "SHOVEL"), (10185, 13797));
+        assert_eq!(
+            super::part_1(SMALL_TEST_INPUT_DATA_2, "SHOVEL"),
+            (10185, 13797)
+        );
     }
-
 }
