@@ -9,6 +9,23 @@ enum Instruction<'a> {
     Expression(&'a str, &'a str),
 }
 
+trait VecDequeExt<T> {
+    fn has_any<'a, I>(&self, nodes: I) -> bool
+    where
+        T: 'a,
+        I: IntoIterator<Item = &'a T>;
+}
+
+impl<T: PartialEq> VecDequeExt<T> for VecDeque<T> {
+    fn has_any<'a, I>(&self, nodes: I) -> bool
+    where
+        T: 'a,
+        I: IntoIterator<Item = &'a T>,
+    {
+        nodes.into_iter().any(|node| self.contains(node))
+    }
+}
+
 impl<'a> Instruction<'a> {
     pub fn references_node(&self, node: &str) -> bool {
         match self {
@@ -38,19 +55,21 @@ fn find_coordinates<'a>(
     let mut nodes_to_discover: VecDeque<&str> = VecDeque::from(vec![lookup_node]);
 
     while let Some(current_node) = nodes_to_discover.pop_front() {
-        let replacement = match map.get(current_node) {
+        let replacements: Vec<(&'a str, Instruction<'a>)> = match map.get(current_node) {
             Some(Instruction::From(current_node_x, current_node_y, right_node)) => {
                 if let Some(&Instruction::At(left_node_x, left_node_y)) =
                     map.get(right_node)
                 {
-                    Some(Instruction::At(
+                    vec![(current_node, Instruction::At(
                         current_node_x + left_node_x,
                         current_node_y + left_node_y,
-                    ))
+                    ))]
                 } else {
-                    nodes_to_discover.push_front(current_node);
-                    nodes_to_discover.push_front(right_node);
-                    None
+                    let candidates = vec![current_node, right_node];
+                    push_nodes_to_discover(&candidates, &mut nodes_to_discover);
+
+
+                    Vec::new()
                 }
             }
             Some(Instruction::Between(left_node, right_node)) => {
@@ -59,15 +78,18 @@ fn find_coordinates<'a>(
                     Some(&Instruction::At(right_node_x, right_node_y)),
                 ) = (map.get(left_node), map.get(right_node))
                 {
-                    Some(Instruction::At(
+                    vec![(current_node, Instruction::At(
                         (right_node_x + left_node_x) / 2,
                         (right_node_y + left_node_y) / 2,
-                    ))
+                    ))]
                 } else {
-                    nodes_to_discover.push_front(current_node);
-                    nodes_to_discover.push_front(left_node);
-                    nodes_to_discover.push_front(right_node);
-                    None
+                    let candidates = vec![current_node, left_node, right_node];
+                    if nodes_to_discover.has_any(&candidates) {
+                        push_back_to_discover(&candidates, &mut nodes_to_discover);
+                    }else {
+                        push_front_to_discover(&candidates, &mut nodes_to_discover);
+                    }
+                    Vec::new()
                 }
             }
             Some(Instruction::Expression(left_node, right_node)) => {
@@ -76,38 +98,58 @@ fn find_coordinates<'a>(
                     Some(&Instruction::At(right_node_x, right_node_y)),
                 ) = (map.get(left_node), map.get(right_node))
                 {
-                    Some(Instruction::At(
+                    vec![(current_node, Instruction::At(
                         (2 * left_node_x) - right_node_x,
                         (2 * left_node_y) - right_node_y,
-                    ))
+                    ))]
                 } else {
-                    nodes_to_discover.push_front(current_node);
-                    nodes_to_discover.push_front(left_node);
-                    nodes_to_discover.push_front(right_node);
-                    None
+                    let candidates = vec![current_node, left_node, right_node];
+                    if nodes_to_discover.has_any(&candidates) {
+                        push_back_to_discover(&candidates, &mut nodes_to_discover);
+                    }else {
+                        push_front_to_discover(&candidates, &mut nodes_to_discover);
+                    }
+                    Vec::new()
                 }
             }
 
             None => {
                 //node not in map keys. get nodes that have it in values
-                map.iter()
-                    .filter(|(_, value)| value.references_node(lookup_node))
-                    .find_map(|(&node, value)| {
-                        //create key in map
-                        nodes_to_discover.push_front(current_node);
-
-                        // deconstruct and add to queue and map
-                        //i can panick if i'm processing a node that's already Instruction::At and values are different
-
-                        deconstruct_node(node, value)
-                        //return new instruction so that it can be later assigned to missing key})
+                // deconstruct and add to queue and map
+                //i can panick if i'm processing a node that's already Instruction::At and values are different
+                let mut candidates: Vec<(&'a str, Instruction<'a>)> = map
+                    .iter()
+                    .filter(|(_, value)| value.references_node(current_node))
+                    .filter_map(|(&node, value)| {
+                        //return new instruction so that it can be later assigned to missing key
+                        deconstruct_node(current_node, node, value).map(|instruction| (current_node, instruction))
                     })
+                    .collect();
+
+                // re-queue current_node once, no matter how many candidates were produced
+                if !candidates.is_empty() {
+                    let candidates = vec![current_node];
+                    if nodes_to_discover.has_any(&candidates) {
+                        push_back_to_discover(&candidates, &mut nodes_to_discover);
+                    }else {
+                        push_front_to_discover(&candidates, &mut nodes_to_discover);
+                    }
+                }
+                // candidates
+                // if there's an Instruction::From among the candidates, keep only that one
+                match candidates
+                    .iter()
+                    .position(|(_, instruction)| matches!(instruction, Instruction::From(..)))
+                {
+                    Some(index) => vec![( candidates.swap_remove(index))],
+                    None => candidates,
+                }
             }
 
-            _ => None,
+            _ => Vec::new(),
         };
-        if let Some(new_instruction) = replacement {
-            *map.get_mut(current_node).unwrap() = new_instruction;
+        for (node, new_instruction) in replacements {
+            map.insert(node, new_instruction);
         }
     }
 
@@ -117,15 +159,40 @@ fn find_coordinates<'a>(
     (x, y)
 }
 
-fn deconstruct_node<'a>(node: &'a str, instruction: &'a Instruction) -> Option<Instruction<'a>> {
+fn push_nodes_to_discover<'a>(nodes: &Vec<&'a  str>, nodes_to_discover: &mut VecDeque<&'a str> ) {
+    nodes.iter().for_each(|candidate| {if nodes_to_discover.contains(candidate) {
+        nodes_to_discover.push_back(candidate);
+    }else {
+        nodes_to_discover.push_front(candidate);
+
+    }});
+}
+
+fn push_front_to_discover<'a>(nodes: &Vec<&'a  str>, nodes_to_discover: &mut VecDeque<&'a str> ) {
+    nodes.iter().for_each(|node| {
+
+        nodes_to_discover.push_front(node);
+    })
+}
+
+fn push_back_to_discover<'a>(nodes: &Vec<&'a  str>, nodes_to_discover: &mut VecDeque<&'a str> ) {
+    // push_front_to_discover(nodes, nodes_to_discover);
+    nodes.iter().for_each(|node| {
+
+        nodes_to_discover.push_back(node);
+    })
+}
+
+fn deconstruct_node<'a>(current_node: &'a str, node: &'a str, instruction: &Instruction<'a>) -> Option<Instruction<'a>> {
     match instruction {
         Instruction::Between(left_node, right_node) => {
             //"PHP": Between("X", "FQKVDM", ), === PHP = (X + FQKVDM)/2
             // Xd = (2 * PHP) - FQKVDM
-            Some(Instruction::Expression(
-                node,
-                right_node.clone(),
-            ))
+            if (current_node == *left_node){
+                Some(Instruction::Expression(node, right_node))
+            }else {
+                Some(Instruction::Expression(node, left_node))
+            }
         }
         Instruction::From(x, y, right_node) => {
             // "RRV": From( -151, 213, "C", ),
