@@ -1,254 +1,150 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::fs;
+use std::ops::{Div, Mul, Sub};
 
 #[derive(Debug, Clone)]
 enum Instruction<'a> {
     Between(&'a str, &'a str),
     At(i32, i32),
     From(i32, i32, &'a str),
-    Expression(&'a str, &'a str),
 }
 
-trait VecDequeExt<T> {
-    fn has_any<'a, I>(&self, nodes: I) -> bool
-    where
-        T: 'a,
-        I: IntoIterator<Item = &'a T>;
+/// Exact rational number, always normalized (gcd-reduced, positive denominator).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Fraction {
+    num: i128,
+    den: i128,
 }
 
-impl<T: PartialEq> VecDequeExt<T> for VecDeque<T> {
-    fn has_any<'a, I>(&self, nodes: I) -> bool
-    where
-        T: 'a,
-        I: IntoIterator<Item = &'a T>,
-    {
-        nodes.into_iter().any(|node| self.contains(node))
+fn gcd(a: i128, b: i128) -> i128 {
+    if b == 0 { a.abs() } else { gcd(b, a % b) }
+}
+
+impl Fraction {
+    fn new(num: i128, den: i128) -> Self {
+        let g = gcd(num, den).max(1);
+        let sign = if den < 0 { -1 } else { 1 };
+        Fraction {
+            num: sign * num / g,
+            den: sign * den / g,
+        }
+    }
+
+    fn zero() -> Self {
+        Fraction::new(0, 1)
+    }
+
+    fn is_zero(&self) -> bool {
+        self.num == 0
     }
 }
 
-impl<'a> Instruction<'a> {
-    pub fn references_node(&self, node: &str) -> bool {
-        match self {
-            Instruction::From(_, _, left_node) => *left_node == node,
-            Instruction::Between(left_node, right_node) => {
-                *left_node == node || *right_node == node
-            }
-            _ => false,
-        }
+impl Sub for Fraction {
+    type Output = Fraction;
+    fn sub(self, rhs: Fraction) -> Fraction {
+        Fraction::new(self.num * rhs.den - rhs.num * self.den, self.den * rhs.den)
+    }
+}
+
+impl Mul for Fraction {
+    type Output = Fraction;
+    fn mul(self, rhs: Fraction) -> Fraction {
+        Fraction::new(self.num * rhs.num, self.den * rhs.den)
+    }
+}
+
+impl Div for Fraction {
+    type Output = Fraction;
+    fn div(self, rhs: Fraction) -> Fraction {
+        Fraction::new(self.num * rhs.den, self.den * rhs.num)
     }
 }
 
 fn part_1(input_path: &str, lookup_node: &str) -> (i32, i32) {
     let input = fs::read_to_string(input_path).unwrap();
-    let mut map: HashMap<&str, Instruction> = HashMap::new();
+    let mut statements: Vec<(&str, Instruction)> = Vec::new();
 
     for input_line in input.lines() {
         let (node, reference) = input_line.split_once("is").unwrap();
 
-        map.insert(node.trim(), get_instruction(reference.trim()));
+        statements.push((node.trim(), get_instruction(reference.trim())));
     }
-    find_coordinates(&mut map, lookup_node)
+    find_coordinates(&mut statements, lookup_node)
 }
 
-fn find_coordinates<'a>(
-    map: &mut HashMap<&'a str, Instruction<'a>>,
-    lookup_node: &'a str,
-) -> (i32, i32) {
-    let mut nodes_to_discover: VecDeque<&'a str> = VecDeque::from(vec![lookup_node]);
+/// Turns one statement into a linear equation: sum(coef * node) = (rhs_x, rhs_y).
+fn to_equation<'a>(node: &'a str, instruction: &Instruction<'a>) -> (Vec<(&'a str, i64)>, i64, i64) {
+    match *instruction {
+        Instruction::At(x, y) => (vec![(node, 1)], x as i64, y as i64),
+        Instruction::From(dx, dy, other) => (vec![(node, 1), (other, -1)], dx as i64, dy as i64),
+        Instruction::Between(left, right) => (vec![(node, 2), (left, -1), (right, -1)], 0, 0),
+    }
+}
 
-    while let Some(current_node) = nodes_to_discover.pop_front() {
-        let new_instruction: Option<Instruction<'a>> = match map.get(current_node) {
-            Some(Instruction::From(current_node_x, current_node_y, right_node)) => {
-                if let Some(&Instruction::At(left_node_x, left_node_y)) = map.get(right_node) {
-                    Some(Instruction::At(
-                        current_node_x + left_node_x,
-                        current_node_y + left_node_y,
-                    ))
-                } else {
-                    None
-                }
-            }
-            Some(Instruction::Between(left_node, right_node)) => {
-                if let (
-                    Some(&Instruction::At(left_node_x, left_node_y)),
-                    Some(&Instruction::At(right_node_x, right_node_y)),
-                ) = (map.get(left_node), map.get(right_node))
-                {
-                    Some(Instruction::At(
-                        (right_node_x + left_node_x) / 2,
-                        (right_node_y + left_node_y) / 2,
-                    ))
-                } else {
-                    None
-                }
-            }
-            Some(Instruction::Expression(left_node, right_node)) => {
-                if let (
-                    Some(&Instruction::At(left_node_x, left_node_y)),
-                    Some(&Instruction::At(right_node_x, right_node_y)),
-                ) = (map.get(left_node), map.get(right_node))
-                {
-                    Some(Instruction::At(
-                        (2 * left_node_x) - right_node_x,
-                        (2 * left_node_y) - right_node_y,
-                    ))
-                } else {
-                    None
-                }
-            }
+fn find_coordinates(statements: &mut [(&str, Instruction)], lookup_node: &str) -> (i32, i32) {
+    let equations: Vec<_> = statements
+        .iter_mut()
+        .map(|(node, instruction)| to_equation(node, instruction))
+        .collect();
 
-            None => {
-                //node not in map keys. get nodes that have it in values
-                // deconstruct and add to queue and map
-                //i can panick if i'm processing a node that's already Instruction::At and values are different
-                let mut candidates: Vec<Instruction<'a>> = map
-                    .iter()
-                    .filter(|(_, value)| value.references_node(current_node))
-                    .filter_map(|(&node, value)| {
-                        //return new instruction so that it can be later assigned to missing key
-                        deconstruct_instruction(current_node, node, value)
-                    })
-                    .collect();
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    for (coefficients, _, _) in &equations {
+        for (node, _) in coefficients {
+            let next = index.len();
+            index.entry(node).or_insert(next);
+        }
+    }
+    let n = index.len();
 
-                // candidates
-                // if there's an Instruction::From among the candidates, keep only that one
-                match candidates
-                    .iter()
-                    .position(| instruction| matches!(instruction, Instruction::From(..)))
-                {
-                    Some(index) => Some(candidates.swap_remove(index)),
-                    None =>  candidates.pop(),
-                }
+    // Augmented matrix: n coefficient columns, then rhs_x and rhs_y.
+    let mut matrix: Vec<Vec<Fraction>> = equations
+        .iter()
+        .map(|(coefficients, x, y)| {
+            let mut row = vec![Fraction::zero(); n + 2];
+            for &(node, coef) in coefficients {
+                let col = index[node];
+                row[col] = Fraction::new(row[col].num + coef as i128 * row[col].den, row[col].den);
             }
+            row[n] = Fraction::new(*x as i128, 1);
+            row[n + 1] = Fraction::new(*y as i128, 1);
+            row
+        })
+        .collect();
 
-            _ => continue,
+    // Gauss-Jordan elimination.
+    let mut pivot_row_of_col: HashMap<usize, usize> = HashMap::new();
+    let mut row = 0;
+    for col in 0..n {
+        let Some(pivot) = (row..matrix.len()).find(|&r| !matrix[r][col].is_zero()) else {
+            continue;
         };
+        matrix.swap(row, pivot);
+        let pivot_value = matrix[row][col];
+        matrix[row].iter_mut().for_each(|v| *v = *v / pivot_value);
 
-        if let Some(new_instruction) = new_instruction {
-            map.insert(current_node, new_instruction);
-        }
-
-        push_nodes_to_discover(&current_node, &mut nodes_to_discover, &map);
-
-    }
-
-    let Some(&Instruction::At(x, y)) = map.get(lookup_node) else {
-        unreachable!("Expected `search` to resolve to Instruction::At");
-    };
-    (x, y)
-}
-
-fn push_nodes_to_discover<'a>(
-    current_node: &'a str,
-    nodes_to_discover: &mut VecDeque<&'a str>,
-    map: &HashMap<&'a str, Instruction<'a>>,
-) {
-
-        let mut nodes: Vec<&str> = map.get(current_node)
-            .iter()
-            .flat_map(|( instruction)| match instruction {
-                Instruction::Between(left_node, right_node) => {
-                    vec![current_node, left_node, right_node]
-                }
-                Instruction::From(_, _, left_node) => {
-                    vec![current_node, left_node]
-                }
-                Instruction::Expression(left_node, right_node) => {
-                    vec![current_node, left_node, right_node]
-                }
-                _ => {
-                    Vec::new()
-                }
-            })
-            .filter(|node| !nodes_to_discover.contains(node))
-            .collect();
-
-    let nodes = if nodes == vec![current_node] {
-        push_back_to_discover(current_node, nodes_to_discover);
-        Vec::new()
-    } else {
-        nodes
-    };
-
-    if !nodes.is_empty(){
-        nodes.iter().for_each(|node| {  push_front_to_discover(node, nodes_to_discover)})
-    }else {
-        let nodes: Vec<&str> = map
-            .iter()
-            .filter(|(_, instruction)| instruction.references_node(current_node))
-            .flat_map(|(&key, value)| match value {
-                Instruction::Between(left_node, right_node) => {
-                    vec![key, left_node, right_node]
-                }
-                Instruction::From(_, _, left_node) => {
-                    vec![key, left_node]
-                }
-                Instruction::Expression(left_node, right_node) => {
-                    vec![key, left_node, right_node]
-                }
-                _ => {
-                    Vec::new()
-                }
-            })
-            .filter(|node| !nodes_to_discover.contains(node) && *node != current_node)
-            .collect();
-
-
-        if !nodes.is_empty() {
-            nodes.iter().for_each(|node| {
-                push_front_to_discover(node, nodes_to_discover);
-            });
-            // decide_and_push_nodes_to_discover(&nodes, nodes_to_discover);
-        }
-    }
-
-
-
-
-}
-
-fn decide_and_push_nodes_to_discover<'a>(
-    nodes: &Vec<&'a str>,
-    nodes_to_discover: &mut VecDeque<&'a str>,
-) {
-    nodes.iter().for_each(|candidate| {
-        if !nodes_to_discover.contains(candidate) {
-            nodes_to_discover.push_front(candidate);
-        }
-    });
-}
-
-fn push_front_to_discover<'a>(node: &'a str, nodes_to_discover: &mut VecDeque<&'a str>) {
-    nodes_to_discover.push_front(node);
-}
-
-fn push_back_to_discover<'a>(node: &'a str, nodes_to_discover: &mut VecDeque<&'a str>) {
-    nodes_to_discover.push_back(node);
-}
-
-fn deconstruct_instruction<'a>(
-    current_node: &'a str,
-    node: &'a str,
-    instruction: &Instruction<'a>,
-) -> Option<Instruction<'a>> {
-    match instruction {
-        Instruction::Between(left_node, right_node) => {
-            //"PHP": Between("X", "FQKVDM", ), === PHP = (X + FQKVDM)/2
-            // Xd = (2 * PHP) - FQKVDM
-            if (current_node == *left_node) {
-                Some(Instruction::Expression(node, right_node))
-            } else {
-                Some(Instruction::Expression(node, left_node))
+        let pivot_row = matrix[row].clone();
+        for (r, other) in matrix.iter_mut().enumerate() {
+            let factor = other[col];
+            if r != row && !factor.is_zero() {
+                other
+                    .iter_mut()
+                    .zip(&pivot_row)
+                    .for_each(|(v, p)| *v = *v - factor * *p);
             }
         }
-        Instruction::From(x, y, right_node) => {
-            // "RRV": From( -151, 213, "C", ),
-            // C = +151,-213 RRV
-            //"C": From( 151, -213, "RRV", ),
-            Some(Instruction::From(-x, -y, node))
-        }
-        _ => None,
+        pivot_row_of_col.insert(col, row);
+        row += 1;
     }
+
+    let col = index[lookup_node];
+    let solved = &matrix[pivot_row_of_col[&col]];
+    assert!(
+        (0..n).all(|c| c == col || solved[c].is_zero()),
+        "{lookup_node} is not uniquely determined"
+    );
+    let (x, y) = (solved[n], solved[n + 1]);
+    assert!(x.den == 1 && y.den == 1, "{lookup_node} has non-integer coordinates");
+    (x.num as i32, y.num as i32)
 }
 
 fn get_instruction(instruction: &str) -> Instruction {
@@ -310,41 +206,3 @@ mod tests {
         assert_eq!(super::part_1(SMALL_TEST_INPUT_DATA_1, "X"), (14327, 13754));
     }
 }
-// X PHP FQKVDM QHTF C
-
-// "PHP": Between("X", "FQKVDM", ),
-// "NNTJGB": Between("PHP", "CD", ),
-// "FQKVDM": Between("QHTF", "C", ),
-//
-// PHP X FQKVDM
-// PHP = (X + FQKVDM)/2
-// Xd = (2 * PHP) - FQKVDM
-
-// X
-// X Xd
-// X Xd PHP FQKVDM
-// X Xd PHP QHTF C
-// X Xd PHP QHTF C Cd
-// X Xd PHP QHTF C FQKVDM QHTF
-// X Xd PHP QHTF C FQKVDM QHTF TQMJ
-
-//
-// X
-// X PHP
-// X Xd PHP QHTF C
-// X Xd PHP QHTF C Cd
-// X Xd PHP QHTF C FQKVDM QHTF
-// X Xd PHP QHTF C FQKVDM QHTF TQMJ
-
-// // "RRV": From( -151, 213,"C", ),
-// RRV = (-151+C.X , 213+ C.y)
-// C = +151,-213 RRV
-//
-// // "FQKVDM": Between("QHTF", "C", ),
-// FQKVDM =  (C + QHTF)/2
-// C = (2 * FQKVDM) - QHTF
-
-// "BFQJQK": Between("RRV","TQMJ",),
-
-// if node is not in map keys, find node in values, deconstruct and add to queue and map
-//i can panick if i'm processing a node that's already Instruction::At and values are different
