@@ -1,0 +1,3 @@
+Seed: fgncvprw
+Password start: 100000000001529
+Password length: 16
